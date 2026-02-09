@@ -8,7 +8,7 @@ Basado en el flujo de usuario (Frontend), el backend debe soportar:
 
 | Etapa Frontend | Acción del Usuario | Requerimiento Backend | Integración |
 | :--- | :--- | :--- | :--- |
-| **Paso 1: Contacto y Contact Form en Landing Page** | Ingresa Nombre/Email | **Endpoint**: `POST /api/leads` <br> **Lógica**: Guardar en BD y enviar a CRM. | Pipedrive (Crear Persona) |
+| **Paso 1: Contacto** | Ingresa Nombre/Email | **Endpoint**: `POST /api/leads` <br> **Lógica**: Guardar en BD y enviar a CRM. | Pipedrive (Crear Persona) |
 | **Paso 5: Checkout** | Clic en "Pagar" | **Endpoint**: `POST /api/checkout/create-intent` <br> **Lógica**: Calcular total y hablar con Stripe. | Stripe (PaymentIntent) |
 | **Background** | Pago Exitoso | **Webhook**: `POST /api/webhooks/stripe` <br> **Lógica**: Marcar Orden como PAGADA. | Stripe (Webhook) |
 | **Post-Venta** | Confirmación | **Servicio**: Fulfillment <br> **Lógica**: Crear Deal en CRM, enviar Email, Trackear. | Pipedrive, Meta CAPI, Resend |
@@ -112,6 +112,8 @@ erDiagram
         string entity_type
         string registration_state
         string stripe_payment_intent_id UK
+        string order_number UK
+        jsonb items
         timestamp updated_at
     }
     WEBHOOK_EVENTS {
@@ -152,7 +154,10 @@ Almacena la info del **Paso 5**.
 *   `company_name` (String): El nombre de empresa que quieren registrar.
 *   `entity_type` (String): 'llc' o 'c-corp'.
 *   `registration_state` (String): 'WY', 'DE', etc.
+
 *   `stripe_payment_intent_id` (String, Unique).
+*   `order_number` (String, Unique): Identificador legible (ej: 'ORD-1001').
+*   `items` (JSONB): Detalles completos de lo comprado (snapshot).
 *   `updated_at` (Timestamp).
 
 ### C. Tabla `webhook_events` (Audit Log)
