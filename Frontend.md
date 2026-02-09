@@ -60,7 +60,7 @@ flowchart TD
     NameCheck --> PlanSelection
     
     PlanSelection -->|Plan elegido| Checkout
-    Checkout -->|Pago OK (Stripe)| Success
+    Checkout -->|Pago OK Stripe| Success
 ```
 
 ## 3. Componentes Visuales Clave
