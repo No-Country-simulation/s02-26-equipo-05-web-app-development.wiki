@@ -4,7 +4,7 @@ Bienvenido a la Wiki técnica del proyecto. Aquí encontrarás la arquitectura, 
 
 ## 📚 Secciones
 
-### 1. [Arquitectura Frontend](home/frontend)
+### 1. [Arquitectura Frontend](frontend)
 *   **Enfoque**: Webflow
 *   **Contenido**:
     *   Mapa del Sitio (Site Map).
