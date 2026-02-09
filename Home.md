@@ -11,7 +11,7 @@ Bienvenido a la Wiki técnica del proyecto. Aquí encontrarás la arquitectura, 
     *   Flujo de Pantallas (Diagrama C3).
     *   Desglose de Componentes Visuales.
 
-### 2. [Arquitectura Backend](Backend_Analysis.md)
+### 2. [Arquitectura Backend](Backend)
 *   **Enfoque**: NestJS + PostgreSQL
 *   **Contenido**:
     *   Diagramas C4 (Contexto, Contenedores, Componentes).
