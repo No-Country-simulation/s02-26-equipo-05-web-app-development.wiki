@@ -8,7 +8,7 @@ Basado en el flujo de usuario (Frontend), el backend debe soportar:
 
 | Etapa Frontend | Acción del Usuario | Requerimiento Backend | Integración |
 | :--- | :--- | :--- | :--- |
-| **Paso 1: Contacto** | Ingresa Nombre/Email | **Endpoint**: `POST /api/leads` <br> **Lógica**: Guardar en BD y enviar a CRM. | Pipedrive (Crear Persona) |
+| **Paso 1: Contacto y Contact Form en Landing Page** | Ingresa Nombre/Email | **Endpoint**: `POST /api/leads` <br> **Lógica**: Guardar en BD y enviar a CRM. | Pipedrive (Crear Persona) |
 | **Paso 5: Checkout** | Clic en "Pagar" | **Endpoint**: `POST /api/checkout/create-intent` <br> **Lógica**: Calcular total y hablar con Stripe. | Stripe (PaymentIntent) |
 | **Background** | Pago Exitoso | **Webhook**: `POST /api/webhooks/stripe` <br> **Lógica**: Marcar Orden como PAGADA. | Stripe (Webhook) |
 | **Post-Venta** | Confirmación | **Servicio**: Fulfillment <br> **Lógica**: Crear Deal en CRM, enviar Email, Trackear. | Pipedrive, Meta CAPI, Resend |
@@ -84,6 +84,48 @@ flowchart TD
 ```
 ## 3. Modelo de Datos (Esquema PostgreSQL)
 
+Aquí se visualiza la relación entre `leads`, `orders` y la tabla de auditoría `webhook_events`.
+
+```mermaid
+erDiagram
+    LEADS ||--o{ ORDERS : "realiza"
+    LEADS {
+        uuid id PK
+        string email UK
+        string first_name
+        string last_name
+        string phone
+        string pipedrive_id
+        string utm_source
+        string utm_medium
+        string utm_campaign
+        timestamp created_at
+    }
+    ORDERS {
+        uuid id PK
+        uuid lead_id FK
+        enum status "PENDING, PAID, FAILED"
+        int total_amount
+        string currency
+        enum plan_type
+        string company_name
+        string entity_type
+        string registration_state
+        string stripe_payment_intent_id UK
+        timestamp updated_at
+    }
+    WEBHOOK_EVENTS {
+        uuid id PK
+        string source
+        string event_type
+        string event_id UK
+        jsonb payload
+        boolean processed
+        text processing_error
+        timestamp created_at
+    }
+```
+
 Necesitamos **2 Tablas Principales** para separar "Interesados" de "Clientes Pagos".
 
 ### A. Tabla `leads` (Captura Temprana)
@@ -94,6 +136,9 @@ Almacena la info del **Paso 1**. Vital para recuperar carritos abandonados.
 *   `last_name` (String)
 *   `phone` (String, Optional)
 *   `pipedrive_id` (String, Optional) - ID de la persona en el CRM.
+*   `utm_source` (String, Optional) - Ej: 'facebook', 'google'.
+*   `utm_medium` (String, Optional) - Ej: 'cpc', 'email'.
+*   `utm_campaign` (String, Optional) - Ej: 'summer_sale'.
 *   `created_at` (Timestamp)
 
 ### B. Tabla `orders` (La Transacción)
@@ -126,7 +171,23 @@ Registro crudo de eventos para depuración y reintentos.
 Para cumplir con la sincronización de analíticas, estos son los registros exactos que enviaremos Server-Side.
 
 ### A. Meta Conversions API (CAPI)
-**Evento**: `Purchase`
+
+**Evento 1**: `Lead` (Paso 1)
+**Payload JSON**:
+```json
+{
+  "event_name": "Lead",
+  "event_time": 1707483921,
+  "action_source": "website",
+  "user_data": {
+    "em": "hash_sha256(email)",
+    "ph": "hash_sha256(phone)",
+    "client_ip_address": "..."
+  }
+}
+```
+
+**Evento 2**: `Purchase` (Paso 5)
 **Payload JSON**:
 ```json
 {
@@ -149,7 +210,19 @@ Para cumplir con la sincronización de analíticas, estos son los registros exac
 ```
 
 ### B. Google Analytics 4 (Measurement Protocol)
-**Evento**: `purchase`
+
+**Evento 1**: `generate_lead` (Paso 1)
+**Payload JSON**:
+```json
+{
+  "client_id": "capturado_del_cookie_Frontend",
+  "events": [{
+    "name": "generate_lead"
+  }]
+}
+```
+
+**Evento 2**: `purchase` (Paso 5)
 **Payload JSON**:
 ```json
 {
