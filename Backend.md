@@ -49,6 +49,7 @@ flowchart TD
         stripe_svc(Stripe Service):::service
         crm_svc(Pipedrive Service):::service
         tracking_svc(Tracking Service):::service
+        email_svc(Email Service):::service
     end
 
     %% Relaciones (Flujo)
@@ -74,12 +75,13 @@ flowchart TD
     orders_svc --> |Update STATUS=PAID| database
     orders_svc --> |Crea Deal| crm_svc
     orders_svc --> |Envía Evento Purchase| tracking_svc
+    orders_svc --> |Envía Email Confirmación| email_svc
     
     %% Salidas Integraciones
     crm_svc --> pipedrive
     tracking_svc --> meta
+    email_svc --> |SMTP/API| email_provider(Email Provider):::system_ext
 ```
-
 ## 3. Modelo de Datos (Esquema PostgreSQL)
 
 Necesitamos **2 Tablas Principales** para separar "Interesados" de "Clientes Pagos".
