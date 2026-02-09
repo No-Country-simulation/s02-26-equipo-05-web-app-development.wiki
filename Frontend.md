@@ -22,7 +22,7 @@ Estructura jerárquica de las páginas públicas y el flujo de conversión.
     *   `/success`: Confirmación de pago.
 
 ## 2. Diagrama de Flujo de Pantallas (UX Flow)
-Visualización del recorrido del usuario inspirado en **doola**.
+Visualización del recorrido del usuario.
 
 ```mermaid
 flowchart TD
