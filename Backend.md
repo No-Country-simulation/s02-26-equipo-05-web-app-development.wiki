@@ -110,6 +110,17 @@ Almacena la info del **Paso 5**.
 *   `stripe_payment_intent_id` (String, Unique).
 *   `updated_at` (Timestamp).
 
+### C. Tabla `webhook_events` (Audit Log)
+Registro crudo de eventos para depuración y reintentos.
+*   `id` (UUID, PK)
+*   `source` (String): 'stripe', 'pipedrive'.
+*   `event_type` (String): 'payment_intent.succeeded', etc.
+*   `event_id` (String, Unique): ID original del proveedor (para idempotencia).
+*   `payload` (JSONB): El JSON completo recibido.
+*   `processed` (Boolean): Default `false`.
+*   `processing_error` (Text, Optional): Si falló, por qué.
+*   `created_at` (Timestamp).
+
 ## 4. Estrategia de Tracking (Payloads)
 
 Para cumplir con la sincronización de analíticas, estos son los registros exactos que enviaremos Server-Side.
