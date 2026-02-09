@@ -82,6 +82,36 @@ flowchart TD
     tracking_svc --> meta
     email_svc --> |SMTP/API| email_provider(Email Provider):::system_ext
 ```
+
+## 3. Arquitectura de Módulos NestJS
+Organización del código fuente en `src/`.
+
+### A. Core Modules (Globales)
+Módulos transversales que proveen utilidades a toda la app.
+*   `DbModule`: Configuración de TypeORM y conexión a DB.
+*   `ConfigModule`: Validación de variables de entorno (.env).
+
+### B. Feature Modules (Verticales)
+Módulos de negocio que agrupan Controladores, Servicios y Entidades.
+*   `LeadsModule`:
+    *   Imports: `TypeOrmModule.forFeature([Lead])`, `PipedriveModule`, `TrackingModule`.
+    *   Controller: `LeadsController`.
+    *   Service: `LeadsService`.
+*   `OrdersModule`:
+    *   Imports: `TypeOrmModule.forFeature([Order])`, `StripeModule`.
+    *   Controller: `CheckoutController`.
+    *   Service: `OrdersService`.
+*   `WebhooksModule`:
+    *   Imports: `StripeModule`, `OrdersModule`, `PipedriveModule`, `TrackingModule`, `EmailModule`.
+    *   Controller: `WebhooksController`.
+    *   Service: `WebhooksService` (Orquestador de eventos).
+
+### C. Integration Modules (Horizontales)
+Wrappers alrededor de APIs externas. Exportan *solo* el Servicio.
+*   `StripeModule` -> Exports `StripeService`.
+*   `PipedriveModule` -> Exports `PipedriveService`.
+*   `TrackingModule` -> Exports `TrackingService` (Meta/GA4).
+*   `EmailModule` -> Exports `EmailService`.
 ## 3. Modelo de Datos (Esquema PostgreSQL)
 
 Aquí se visualiza la relación entre `leads`, `orders` y la tabla de auditoría `webhook_events`.
