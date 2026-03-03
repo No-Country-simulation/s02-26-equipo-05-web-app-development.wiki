@@ -88,15 +88,15 @@ flowchart TD
 *   **Contenido**:
     *   Diagramas C4 (Contexto, Contenedores, Componentes).
     *   Esquema de Base de Datos.
-    *   Estrategia de API y Servicios (Stripe, Pipedrive, Meta).
+    *   Estrategia de API y Servicios (Stripe, Pipedrive, Meta y Google ads).
 
 ---
 
-## 🚀 Resumen del Stack Tecnológico
+## Resumen del Stack Tecnológico
 
 | Componente | Tecnología | Notas |
 | :--- | :--- | :--- |
-| **Frontend** | Webflow | Plataforma No Code |
+| **Frontend** | Angular | Ultima version |
 | **Backend** | NestJS | Node.js TS. Patrón Modular. |
 | **Base de Datos** | PostgreSQL | Relacional. Gestionada con TypeORM. |
 | **Pagos** | Stripe | Checkout Sessions + Webhooks. |
