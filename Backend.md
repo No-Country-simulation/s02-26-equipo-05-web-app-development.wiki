@@ -31,6 +31,7 @@ flowchart TD
     stripe(Stripe API):::system_ext
     pipedrive(Pipedrive API):::system_ext
     meta(Meta/Google API):::system_ext
+    ga4(Google Analytics 4):::system_ext
 
     %% NestJS Internals
     subgraph "NestJS API"
@@ -38,15 +39,17 @@ flowchart TD
         
         %% Controllers (Entry Points)
         leads_ctrl(Leads Controller):::component
-        checkout_ctrl(Checkout Controller):::component
+        payments_ctrl(Payments Controller):::component
         webhooks_ctrl(Webhooks Controller):::component
+        users_ctrl(Users Controller):::component
 
         %% Domain Services
         leads_svc(Leads Service):::service
         orders_svc(Orders Service):::service
+        users_svc(Users Service):::service
         
         %% Integration Services
-        stripe_svc(Stripe Service):::service
+        payments_svc(Payments Service):::service
         crm_svc(Pipedrive Service):::service
         tracking_svc(Tracking Service):::service
         email_svc(Email Service):::service
@@ -60,26 +63,26 @@ flowchart TD
     leads_svc --> |Persiste| database
     leads_svc --> |Sync Persona| crm_svc
     
-    %% 3. Checkout (Orders)
-    webflow --> |POST /checkout/intent| checkout_ctrl
-    checkout_ctrl --> orders_svc
-    orders_svc --> |Calcula Total| stripe_svc
-    stripe_svc --> |Crea PaymentIntent| stripe
-    orders_svc --> |Crea Orden PENDING| database
+    %% 3. Checkout (Payments & Orders)
+    webflow --> |POST /api/payments/create-intent| payments_ctrl
+    payments_ctrl --> payments_svc
+    payments_svc --> |Calcula Total| orders_svc
+    payments_svc --> |Crea PaymentIntent| stripe
 
     %% 4. Webhooks & Fulfillment
-    stripe --> |POST /webhooks/stripe| webhooks_ctrl
-    webhooks_ctrl --> |Valida Evento| stripe_svc
+    stripe --> |POST /api/webhooks| webhooks_ctrl
+    webhooks_ctrl --> |Crea Orden PAID| orders_svc
     webhooks_ctrl --> |Confirma Pago| orders_svc
     
     orders_svc --> |Update STATUS=PAID| database
-    orders_svc --> |Crea Deal| crm_svc
-    orders_svc --> |Envía Evento Purchase| tracking_svc
+    webhooks_ctrl --> |Crea Deal| crm_svc
+    webhooks_ctrl --> |Envía Evento Purchase| tracking_svc
     orders_svc --> |Envía Email Confirmación| email_svc
     
     %% Salidas Integraciones
-    crm_svc --> pipedrive
-    tracking_svc --> meta
+    crm_svc --> |Sync Persona / Won Deal| pipedrive
+    tracking_svc --> |CAPI| meta
+    tracking_svc --> |Measurement Protocol| ga4
     email_svc --> |SMTP/API| email_provider(Email Provider):::system_ext
 ```
 
@@ -98,19 +101,26 @@ Módulos de negocio que agrupan Controladores, Servicios y Entidades.
     *   Controller: `LeadsController`.
     *   Service: `LeadsService`.
 *   `OrdersModule`:
-    *   Imports: `TypeOrmModule.forFeature([Order])`, `StripeModule`.
-    *   Controller: `CheckoutController`.
+    *   Imports: `TypeOrmModule.forFeature([Order])`.
+    *   Controller: `OrdersController`.
     *   Service: `OrdersService`.
+*   `PaymentsModule`:
+    *   Imports: `OrdersModule`.
+    *   Controller: `PaymentsController`.
+    *   Service: `PaymentsService` (Maneja la lógica de Stripe SDK on-the-fly).
+*   `UsersModule`:
+    *   Imports: `TypeOrmModule.forFeature([User])`.
+    *   Controller: `UsersController`.
+    *   Service: `UsersService`.
 *   `WebhooksModule`:
     *   Imports: `StripeModule`, `OrdersModule`, `PipedriveModule`, `TrackingModule`, `EmailModule`.
     *   Controller: `WebhooksController`.
     *   Service: `WebhooksService` (Orquestador de eventos).
 
 ### C. Integration Modules (Horizontales)
-Wrappers alrededor de APIs externas. Exportan *solo* el Servicio.
-*   `StripeModule` -> Exports `StripeService`.
-*   `PipedriveModule` -> Exports `PipedriveService`.
-*   `TrackingModule` -> Exports `TrackingService` (Meta/GA4).
+Wrappers alrededor de APIs externas o lógicas transversales.
+*   `PipedriveModule` -> Exports `PipedriveService`. Emplea un `PipedriveSyncService` escuchando pasivamente (Patrón Asíncrono `@OnEvent('lead.created')`) para registrar Personas sin bloquear la petición HTTP principal. Durante el Webhook, crea el "Deal" como *Won*.
+*   `TrackingModule` -> Exports `TrackingService`. Captura UTMs y Click IDs (`fbclid`, `gclid`), hashea correos/teléfonos (SHA-256) y se comunica (Server-to-Server) con Meta Conversions API (CAPI) y Google Analytics 4 (Measurement Protocol) para reportar Leads y Ventas blindadas.
 *   `EmailModule` -> Exports `EmailService`.
 ## 3. Modelo de Datos (Esquema PostgreSQL)
 
@@ -129,6 +139,8 @@ erDiagram
         string utm_source
         string utm_medium
         string utm_campaign
+        string fbclid
+        string gclid
         timestamp created_at
     }
     ORDERS {
@@ -171,6 +183,8 @@ Almacena la info del **Paso 1**. Vital para recuperar carritos abandonados.
 *   `utm_source` (String, Optional) - Ej: 'facebook', 'google'.
 *   `utm_medium` (String, Optional) - Ej: 'cpc', 'email'.
 *   `utm_campaign` (String, Optional) - Ej: 'summer_sale'.
+*   `fbclid` (String, Optional) - Click ID único de Facebook Ads.
+*   `gclid` (String, Optional) - Click ID único de Google Ads.
 *   `created_at` (Timestamp)
 
 ### B. Tabla `orders` (La Transacción)
@@ -278,9 +292,3 @@ Para cumplir con la sincronización de analíticas, estos son los registros exac
   }]
 }
 ```
-
-## 5. Estrategia de Migraciones
-Usaremos **TypeORM Migrations** (Code-First):
-1.  Definimos las entidades `Lead` y `Order` en TypeScript.
-2.  Corremos `npm run typeorm:generate` para crear el SQL.
-3.  Corremos `npm run typeorm:run` para aplicar a Supabase.
