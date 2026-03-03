@@ -50,7 +50,7 @@ flowchart TD
     customer(Cliente):::person
 
     subgraph "Plataforma E-commerce"
-        webflow(Frontend Webflow):::container
+        webflow(Frontend Angular):::container
         api_app(API NestJS):::container
         database[(Base de Datos PostgreSQL)]:::database
     end
@@ -77,7 +77,7 @@ flowchart TD
 ## 📚 Secciones
 
 ### 1. [Arquitectura Frontend](Frontend)
-*   **Enfoque**: Webflow
+*   **Enfoque**: Angular 
 *   **Contenido**:
     *   Mapa del Sitio (Site Map).
     *   Flujo de Pantallas (Diagrama C3).
@@ -96,7 +96,7 @@ flowchart TD
 
 | Componente | Tecnología | Notas |
 | :--- | :--- | :--- |
-| **Frontend** | Angular | Ultima version |
+| **Frontend** | Angular | Última version |
 | **Backend** | NestJS | Node.js TS. Patrón Modular. |
 | **Base de Datos** | PostgreSQL | Relacional. Gestionada con TypeORM. |
 | **Pagos** | Stripe | Checkout Sessions + Webhooks. |
