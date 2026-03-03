@@ -6,20 +6,19 @@ Esta sección detalla la estructura visual y de navegación del sitio Webflow.
 Estructura jerárquica de las páginas públicas y el flujo de conversión.
 
 *   **Páginas Públicas**:
-    *   `Inicio (/)`: Landing Page principal.
+    *   `Inicio (/home)`: Landing Page principal.
     *   `Servicios (/services)`: Detalle de LLC, C-Corp, Bookkeeping.
     *   `Precios (/pricing)`: Tabla comparativa de planes.
-    *   `Nosotros (/about)`: Misión y equipo.
-    *   `Contacto (/contact)`: Formulario simple.
+    *   `Nosotros (/about-us)`: Misión, visión y equipo fundador.
 *   **Funnel de Conversión (Onboarding)**:
-    *   `/onboarding`: Single Page Application (SPA) lógica o Multi-step form.
-        *   Paso 1: Contacto.
-        *   Paso 2: Entidad.
-        *   Paso 3: Nombre.
-        *   Paso 4: Plan.
-        *   Paso 5: Checkout.
+    *   `/onboarding`: Secuencia lógica conectada al `OnboardingStore`.
+        *   **Step 1**: Contacto (Captura de Lead).
+        *   **Step 2**: Identidad de Empresa & Estado.
+        *   **Step 3**: Selección de Paquete.
+        *   **Step 4**: Checkout (Resumen).
+        *   **Step 5**: Pago (Stripe).
 *   **Post-Venta**:
-    *   `/success`: Confirmación de pago.
+    *   `/onboarding-success`: Pantalla de felicitaciones y próximos pasos.
 
 ## 2. Diagrama de Flujo de Pantallas (UX Flow)
 Visualización del recorrido del usuario.
@@ -36,14 +35,15 @@ flowchart TD
         Home(Inicio):::public
         Pricing(Precios):::public
         Services(Servicios):::public
+        About(Nosotros):::public
     end
 
     subgraph "Funnel Onboarding"
-        Start(Paso 1: Contacto):::funnel
-        Entity(Paso 2: Entidad/Estado):::funnel
-        NameCheck(Paso 3: Verif. Nombre):::funnel
-        PlanSelection(Paso 4: Plan):::funnel
-        Checkout(Paso 5: Pago):::funnel
+        Step1(1: Lead):::funnel
+        Step2(2: Empresa/Estado):::funnel
+        Step3(3: Paquete):::funnel
+        Step4(4: Checkout):::funnel
+        Step5(5: Pago Stripe):::funnel
     end
 
     subgraph "Finalización"
@@ -51,41 +51,56 @@ flowchart TD
     end
 
     %% Flujos
-    Home -->|CTA Principal| Start
-    Pricing -->|Elegir Plan| Start
-    Services -->|Incorporar| Start
+    Home -->|CTA Principal| Step1
+    Pricing -->|Elegir Plan| Step1
+    Services -->|Incorporar| Step1
+    About --> Step1
 
-    Start --> Entity
-    Entity --> NameCheck
-    NameCheck --> PlanSelection
+    Step1 --> Step2
+    Step2 --> Step3
+    Step3 --> Step4
+    Step4 --> Step5
     
-    PlanSelection -->|Plan elegido| Checkout
-    Checkout -->|Pago OK Stripe| Success
+    Step5 -->|Pago OK| Success
 ```
 
-## 3. Componentes Visuales Clave
+## 3. Componentes Modulares de Interfaz (Angular Standalone)
 
-### A. Landing Page
-*   **Hero Section**: Titular fuerte ("Lanza tu empresa en EE.UU."), subtexto de confianza y botón CTA primario.
-*   **Social Proof**: Logos de empresas ("Trust Badges") inmediatamente debajo del Hero.
-*   **Value Props**: Iconografía limpia explicando los 3 pilares (Formación, Banca, Cumplimiento).
+El frontend está altamente componentizado usando la sintaxis moderna Standalone de Angular, eliminando la necesidad de `NgModules` compartidos.
 
-### B. Página de Precios
-*   **Toggle Anual/Mensual**: Switch interactivo que cambia los precios mostrados.
-*   **Tarjetas de Planes**:
-    *   **Starter**: Básico.
-    *   **Total Compliance**: Resaltado (etiqueta "Recomendado" o "Popular").
-    *   **Business-in-a-Box**: Premium.
-*   **Tabla de Características**: Checklist detallado para comparar (Mobile-friendly: acordeones).
+### A. Páginas Públicas (`/pages`)
+Construidas mediante ensamblaje de componentes reutilizables:
+*   **Home (`home.ts`)**: Invoca a `Hero`, `FeaturesGrid` y `SocialProof`.
+*   **About-Us (`about-us.ts`)**: Se compone de 5 secciones (`HeroSection`, `MissionSection`, `ValuesSection`, `TeamSection` y `TrustSection`).
 
-### C. Funnel de Onboarding (Componentes de Formulario)
-*   **Barra de Progreso**: Indicador visual (paso 1 de 5) en la parte superior.
-*   **Inputs Validados**: Campos con feedback inmediato (borde rojo si error, verde si ok).
-*   **Dropdowns Inteligentes**: Estados (Wyoming/Delaware primeros).
-*   **Botones de Navegación**: "Atrás" (secundario) y "Siguiente" (primario).
-*   **Resumen de Lateral (Desktop)**: Muestra qué se está comprando y el total acumulado.
+### B. Secuencia de Onboarding (`/onboarding`)
+Orquestado por `onboarding.ts` y sincronizado mediante signals en el `OnboardingStore`.
+*   **`step-indicator.ts`**: Barra de progreso visual que lee el State actual.
+*   **`step-1-lead.ts`**: Formulario visual; inyecta UTMs al backend ocultamente.
+*   **`step-2-entity-and-company.ts`**: Captura los detalles legales del negocio.
+*   **`step-3-package.ts`**: Tarjetas de selección con el resumen del plan interactivo.
+*   **`step-4-checkout.ts`**: Pantalla de revisión que suma los Fees Estatales al Plan.
+*   **`step-5-payment.ts`**: Monta el `Stripe Elements` (Tarjeta) y cierra la venta con Meta/GA4 Event al confirmar.
 
-### D. Checkout
-*   **Stripe Payment Element**: IFrame o componente seguro de Stripe embebido para ingresar tarjeta.
-*   **Resumen Final**: Desglose de costos antes de pagar.
-*   **Garantía**: Textos de seguridad ("SSL Encrypted", "No hidden fees").
+## 3. Arquitectura y Routing (Angular 21 SSR)
+
+El frontend está construido sobre **Angular 21** con **Server-Side Rendering (SSR)** activo. Para maximizar el rendimiento y evitar advertencias de NodeJS, el servidor utiliza `withFetch()` en `provideHttpClient()`, reemplazando el antiguo XHR.
+
+### Módulo de Enrutamiento (`app.routes.ts`)
+Se utiliza un patrón avanzado de **Layout Routing** para separar la experiencia pública de la transaccional:
+
+1. **Grupo Marketing (`MarketingLayout`)**:
+   - Envuelve las rutas `/home`, `/pricing`, `/services`, `/about-us`.
+   - Inyecta automáticamente la barra de navegación (Navbar) y el pie de página (Footer) comunes.
+2. **Grupo Aislado (Onboarding)**:
+   - Las rutas `/onboarding` y `/onboarding-success` están **fuera** del `MarketingLayout`.
+   - Implementan un diseño libre de distracciones (Frictionless Checkout), ocultando menús y enlaces externos para maximizar las tasas de conversión.
+
+## 4. Estrategia de Tracking Global (AnalyticsService)
+
+Para garantizar que ninguna campaña publicitaria pierda su atribución, el frontend implementa una captura silenciosa a nivel Raíz (`app.ts`):
+
+1. **Atrapado Automático**: Al cargar `app.ts`, el `AnalyticsService.captureUrlParams()` escanea la URL buscando UTMs (`utm_source`, `utm_campaign`, etc.) y Click IDs (`fbclid` de Meta, `gclid` de Google Analytics).
+2. **Almacenamiento Persistente**: Guarda estos valores en el `LocalStorage` del navegador. Si el usuario navega entre la página principal y la de precios antes de registrarse, los parámetros sobreviven.
+3. **Inyección en Payload**: Durante el Paso 1 (`step-1-lead.ts`), los parámetros ocultos se extraen del LocalStorage y se envían junto al formulario de contacto mediante un `POST /api/leads`.
+4. **DataLayer Events**: El frontend emite eventos locales al GTM (Google Tag Manager) usando `trackEvent('page_view')` y `trackEvent('purchase')` justo antes de las redirecciones.
